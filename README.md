@@ -78,8 +78,8 @@ jomoo_sq9650_ble/                         # 仓库根目录（沿用原项目名
 ├── .github/workflows/          # hassfest 与 HACS Action 校验
 ├── hacs.json                   # Marketplace / HACS 安装清单
 ├── LICENSE                     # MIT
-├── README.md                   # 原项目描述文档
-├── README_ZS860.md             # 本文件（ZS860 项目描述）
+├── README.md                   # 本文件（ZS860 项目说明；HACS 在线安装见下文）
+├── README_SQ9650.md             # 原项目（SQ9650）描述文档（保留）
 └── ZS860_协议解析与抓包指引.md  # ZS860 协议逆向 + 抓包验证指引
 ```
 
