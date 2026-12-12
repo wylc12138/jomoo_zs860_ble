@@ -30,6 +30,10 @@
 > （以厂商条款为准）；涉及水、电的卫浴设备请确保安装与操作符合安全规范。使用即表示你已自行评估并
 > 承担全部风险，作者不承担任何直接或间接责任。
 
+[![Open your Home Assistant instance and open a repository in the Marketplace.](https://my.home-assistant.io/badges/marketplace_repository.svg)](https://my.home-assistant.io/redirect/marketplace_repository/?owner=wylc12138&repository=jomoo_zs860_ble&category=integration)
+[![Open your Home Assistant instance and start setting up a new integration.](https://my.home-assistant.io/badges/config_flow_start.svg)](https://my.home-assistant.io/redirect/config_flow_start/?domain=jomoo_zs860_ble)
+
+
 ---
 
 ## 目录
@@ -194,12 +198,25 @@ jomoo_sq9650_ble/                         # 仓库根目录（沿用原项目名
 
 ## 五、安装
 
-1. 把 `custom_components/jomoo_zs860_ble/` 目录复制到 HA 配置目录的
-   `custom_components/` 下（或通过 HACS 添加自定义仓库）。
+### 方式一：HACS 在线安装（推荐）
+
+1. 确保已安装 [HACS](https://hacs.xyz/)。
+2. 在 HACS 中点击右上角「自定义存储库」，粘贴本仓库地址
+   `https://github.com/wylc12138/jomoo_zs860_ble`，类别选择「集成（Integration）」，点击添加。
+   也可以直接点击本文顶部的 Home Assistant 徽章跳转添加。
+3. 在 HACS 中搜索 `JOMOO Smart Toilet (ZS860)`，点击「下载」安装。
+4. 重启 Home Assistant。
+
+### 方式二：手动安装
+
+1. 把 `custom_components/jomoo_zs860_ble/` 目录复制到 HA 配置目录的 `custom_components/` 下。
 2. 重启 Home Assistant。
-3. 在「设置 → 设备与服务 → 添加集成」中搜索 `JOMOO Smart Toilet (ZS860)`，
+
+### 添加集成
+
+1. 在「设置 → 设备与服务 → 添加集成」中搜索 `JOMOO Smart Toilet (ZS860)`，
    或等待蓝牙自动发现（设备名 `JOMOO_SMART_*` / 服务 UUID `FFE0`）后按提示添加。
-4. 若无法自动发现，选择手动输入 MAC 地址添加。
+2. 若无法自动发现，选择手动输入 MAC 地址添加。
 
 前置条件与原项目一致：HA 主机需具备可用的 BLE 通道（本机蓝牙适配器或 ESPHome 蓝牙代理），
 且马桶处于可连接、信号可达的状态。
