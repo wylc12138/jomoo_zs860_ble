@@ -1,0 +1,48 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "连接九牧智能马桶",
+        "description": "填写马桶的蓝牙 MAC 地址（可在手机用 nRF Connect 扫描得到）。",
+        "data": {
+          "address": "蓝牙 MAC 地址"
+        }
+      },
+      "confirm": {
+        "title": "发现九牧智能马桶",
+        "description": "发现设备 {name}（{address}），是否添加？"
+      }
+    },
+    "error": {
+      "not_found": "当前蓝牙范围内未找到该设备，请确认 HA 蓝牙适配器/蓝牙代理可用。"
+    },
+    "abort": {
+      "already_configured": "该设备已添加。"
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "断电恢复默认档位与开关",
+        "description": "马桶断电重启后会丢失档位与开关记忆。在此设置默认值，断电重启后点“恢复默认值”按钮即可一键恢复。档位或开关选「不修改」则恢复时跳过该项、保持马桶当前状态。",
+        "data": {
+          "seat_temp": "座温",
+          "water_temp": "水温",
+          "air_temp": "风温",
+          "wind_speed": "风速",
+          "auto_flush": "自动冲刷",
+          "auto_cover": "自动翻盖",
+          "auto_small_flush": "自动小冲",
+          "foot": "脚感控制",
+          "auto_temp": "四季温感",
+          "light_sensor": "智能夜灯",
+          "atmosphere_light": "氛围灯",
+          "uv_disinfect": "水路UV杀菌",
+          "auto_deodorization": "铂金除臭",
+          "pre_wetting": "预湿润",
+          "auto_bubble": "落座发泡"
+        }
+      }
+    }
+  }
+}

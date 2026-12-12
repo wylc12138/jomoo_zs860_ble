@@ -1,0 +1,29 @@
+{
+  "domain": "jomoo_zs860_ble",
+  "name": "JOMOO Smart Toilet (ZS860)",
+  "bluetooth": [
+    {
+      "service_uuid": "0000ffe0-0000-1000-8000-00805f9b34fb",
+      "connectable": true
+    },
+    {
+      "local_name": "JOMOO_SMART_*",
+      "connectable": true
+    }
+  ],
+  "categories": [
+    "appliances_cleaning"
+  ],
+  "codeowners": [
+    "@wylc12138"
+  ],
+  "config_flow": true,
+  "dependencies": [
+    "bluetooth"
+  ],
+  "documentation": "https://github.com/wylc12138/jomoo_zs860_ble",
+  "iot_class": "local_polling",
+  "issue_tracker": "https://github.com/wylc12138/jomoo_zs860_ble/issues",
+  "requirements": [],
+  "version": "0.1.0"
+}

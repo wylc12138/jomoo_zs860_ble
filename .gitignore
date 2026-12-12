@@ -1,9 +1,22 @@
-build
-.codebuddy
-.vscode
-bin
-obj
-build
-.devcontainer
+# ---- macOS ----
+.DS_Store
+**/.DS_Store
+
+# ---- Python ----
 __pycache__/
 *.pyc
+*.pyo
+*.egg-info/
+
+# ---- IDE / 工具配置 ----
+.codebuddy
+.vscode
+.devcontainer
+.idea
+.workbuddy
+
+# ---- 构建产物 ----
+build
+bin
+obj
+dist

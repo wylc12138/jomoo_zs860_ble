@@ -1,0 +1,48 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Connect JOMOO smart toilet",
+        "description": "Enter the toilet BLE MAC address (scan with nRF Connect on a phone).",
+        "data": {
+          "address": "Bluetooth MAC address"
+        }
+      },
+      "confirm": {
+        "title": "JOMOO smart toilet discovered",
+        "description": "Add discovered device {name} ({address})?"
+      }
+    },
+    "error": {
+      "not_found": "Device not found in Bluetooth range. Check the HA adapter or Bluetooth proxy."
+    },
+    "abort": {
+      "already_configured": "Device already configured."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Default levels & switches after power loss",
+        "description": "The toilet forgets its levels and switches after a power cycle. Set the defaults to restore with the \"Restore defaults\" button. Choose \"Keep\" to skip a level or switch during restore.",
+        "data": {
+          "seat_temp": "Seat temperature",
+          "water_temp": "Water temperature",
+          "air_temp": "Dryer temperature",
+          "wind_speed": "Fan speed",
+          "auto_flush": "Auto flush",
+          "auto_cover": "Auto cover",
+          "auto_small_flush": "Auto small flush",
+          "foot": "Foot sensor",
+          "auto_temp": "Auto temperature",
+          "light_sensor": "Night light",
+          "atmosphere_light": "Ambient light",
+          "uv_disinfect": "UV disinfection",
+          "auto_deodorization": "Deodorization",
+          "pre_wetting": "Pre-wetting",
+          "auto_bubble": "Auto bubble"
+        }
+      }
+    }
+  }
+}
