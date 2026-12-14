@@ -14,6 +14,7 @@ PLATFORMS: list[Platform] = [
     Platform.BINARY_SENSOR,
     Platform.BUTTON,
     Platform.FAN,
+    Platform.NUMBER,
     Platform.SELECT,
     Platform.SENSOR,
     Platform.SWITCH,
@@ -21,12 +22,13 @@ PLATFORMS: list[Platform] = [
 
 
 async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
-    client = JomooBleClient(hass, entry.data[CONF_ADDRESS])
+    client = JomooBleClient(hass, entry.data[CONF_ADDRESS], entry.options)
     coordinator = JomooCoordinator(hass, client, entry)
     hass.data.setdefault(DOMAIN, {})[entry.entry_id] = coordinator
 
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
-    # 默认不连接：需要用 HA 控制时点“连接”，用完点“断开”释放给手机小程序
+    # 按连接策略启动：定时模式建立定时器；保持常连/定时窗口内自动连接（若开启）
+    client.start()
     return True
 
 

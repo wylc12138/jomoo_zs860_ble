@@ -20,6 +20,7 @@ from homeassistant.helpers.device_registry import format_mac
 from .const import (
     CONF_ADDRESS,
     CONF_DEFAULTS,
+    CONF_SCHEDULES,
     CONF_SEAT_TEMP,
     CONF_WATER_TEMP,
     CONF_AIR_TEMP,
@@ -143,10 +144,12 @@ class JomooOptionsFlow(OptionsFlow):
             options[CONF_SWITCHES] = {
                 key: user_input[key] for key, _name in DEFAULT_SWITCHES
             }
+            options[CONF_SCHEDULES] = str(user_input.get(CONF_SCHEDULES, "") or "").strip()
             return self.async_create_entry(title="", data=options)
 
         saved = self._config_entry.options.get(CONF_DEFAULTS, {})
         saved_switches = self._config_entry.options.get(CONF_SWITCHES, {})
+        saved_schedules = self._config_entry.options.get(CONF_SCHEDULES, "")
 
         # 档位：原档位文字 + 「不修改」（默认「不修改」，避免误覆盖当前档位）
         schema_dict: dict = {}
@@ -172,6 +175,11 @@ class JomooOptionsFlow(OptionsFlow):
                     SWITCH_VALUE_KEEP: "不修改",
                 }
             )
+
+        # 定时连接时间段：文本框，逗号/分号/换行分隔，如 08:00-09:00,23:00-01:00
+        schema_dict[
+            vol.Optional(CONF_SCHEDULES, default=saved_schedules)
+        ] = str
 
         return self.async_show_form(
             step_id="init", data_schema=vol.Schema(schema_dict)

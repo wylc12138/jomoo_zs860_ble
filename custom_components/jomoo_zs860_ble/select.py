@@ -13,7 +13,12 @@ from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
-from .const import DOMAIN
+from .const import (
+    CONN_MODE_BY_LABEL,
+    CONN_MODE_LABEL_BY_MODE,
+    CONN_MODE_LABELS,
+    DOMAIN,
+)
 from .coordinator import JomooCoordinator
 from .entity import JomooEntity
 from .protocol import (
@@ -70,6 +75,7 @@ async def async_setup_entry(
 ) -> None:
     coordinator: JomooCoordinator = hass.data[DOMAIN][entry.entry_id]
     async_add_entities(JomooSelect(coordinator, desc) for desc in SELECTS)
+    async_add_entities([JomooConnModeSelect(coordinator)])
 
 
 class JomooSelect(JomooEntity, SelectEntity):
@@ -91,3 +97,24 @@ class JomooSelect(JomooEntity, SelectEntity):
     async def async_select_option(self, option: str) -> None:
         level = self.desc.reverse[option]
         await self.coordinator.async_send_temperature(self.desc.frame_field, level)
+
+
+class JomooConnModeSelect(JomooEntity, SelectEntity):
+    """连接模式选择：空闲自动断开 / 保持常连 / 定时连接（三选一，即时生效）."""
+
+    def __init__(self, coordinator: JomooCoordinator) -> None:
+        super().__init__(
+            coordinator, "conn_mode", "sel05-连接模式", "mdi:bluetooth-sync"
+        )
+        self._attr_options = list(CONN_MODE_LABELS)
+
+    @property
+    def current_option(self) -> str | None:
+        return CONN_MODE_LABEL_BY_MODE.get(self.coordinator.client.conn_mode)
+
+    async def async_select_option(self, option: str) -> None:
+        mode = CONN_MODE_BY_LABEL.get(option)
+        if mode is None:
+            return
+        self.coordinator.client.set_mode(mode)
+        self.async_write_ha_state()

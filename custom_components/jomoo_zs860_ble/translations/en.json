@@ -23,8 +23,8 @@
   "options": {
     "step": {
       "init": {
-        "title": "Default levels & switches after power loss",
-        "description": "The toilet forgets its levels and switches after a power cycle. Set the defaults to restore with the \"Restore defaults\" button. Choose \"Keep\" to skip a level or switch during restore.",
+        "title": "Default levels & switches / scheduled connection",
+        "description": "The toilet forgets its levels and switches after a power cycle. Set the defaults to restore with the \"Restore defaults\" button. Choose \"Keep\" to skip a level or switch during restore. Leave \"Scheduled connection windows\" empty to disable. Otherwise use e.g. 08:00-09:00,21:30-23:00 (overnight: 23:00-01:00), separated by comma/semicolon/newline.",
         "data": {
           "seat_temp": "Seat temperature",
           "water_temp": "Water temperature",
@@ -40,7 +40,8 @@
           "uv_disinfect": "UV disinfection",
           "auto_deodorization": "Deodorization",
           "pre_wetting": "Pre-wetting",
-          "auto_bubble": "Auto bubble"
+          "auto_bubble": "Auto bubble",
+          "schedules": "Scheduled connection windows"
         }
       }
     }

@@ -11,17 +11,52 @@ CONF_ADDRESS = "address"
 # 九牧 ZS860 默认 MAC（可在配置流程中修改）
 DEFAULT_ADDRESS = "A4:C1:38:E4:5D:CC"
 
-# 连接保持时长（秒）：每次下发/查询都会重置计时，空闲超时自动断开，把连接让给手机小程序
-# 弱信号下重连代价高（每次 establish_connection 可能几十秒），放宽到 180s，
-# 减少「断→连」的频繁切换，避免每次手动操作间隔稍长就断、断了又要漫长重连。
-IDLE_DISCONNECT_SECONDS = 180
+# ---- 连接策略（三选一，可在 HA 页面用「连接模式」下拉即时切换）----
+CONF_CONN_MODE = "conn_mode"
+CONF_IDLE_TIMEOUT = "idle_timeout"
+CONF_AUTO_CONNECT = "auto_connect_on_startup"
+CONF_SCHEDULES = "schedules"
+
+# 模式值（存到 entry.options 的原始值）
+CONN_MODE_TIMEOUT = "timeout"    # 空闲自动断开（默认）
+CONN_MODE_ALWAYS = "always"      # 保持常连，断开自动重连
+CONN_MODE_SCHEDULE = "schedule"  # 定时连接（指定时间段内常连）
+CONN_MODES = (CONN_MODE_TIMEOUT, CONN_MODE_ALWAYS, CONN_MODE_SCHEDULE)
+
+# 模式中文标签（下拉框显示用，与项目其它实体保持中文一致）
+CONN_MODE_TIMEOUT_LABEL = "空闲自动断开"
+CONN_MODE_ALWAYS_LABEL = "保持常连"
+CONN_MODE_SCHEDULE_LABEL = "定时连接"
+CONN_MODE_LABELS = (
+    CONN_MODE_TIMEOUT_LABEL,
+    CONN_MODE_ALWAYS_LABEL,
+    CONN_MODE_SCHEDULE_LABEL,
+)
+CONN_MODE_BY_LABEL = {
+    CONN_MODE_TIMEOUT_LABEL: CONN_MODE_TIMEOUT,
+    CONN_MODE_ALWAYS_LABEL: CONN_MODE_ALWAYS,
+    CONN_MODE_SCHEDULE_LABEL: CONN_MODE_SCHEDULE,
+}
+CONN_MODE_LABEL_BY_MODE = {
+    CONN_MODE_TIMEOUT: CONN_MODE_TIMEOUT_LABEL,
+    CONN_MODE_ALWAYS: CONN_MODE_ALWAYS_LABEL,
+    CONN_MODE_SCHEDULE: CONN_MODE_SCHEDULE_LABEL,
+}
+
+# 空闲自动断开（timeout 模式）的默认/最小/最大秒数，可在页面用「空闲断开秒数」调整
+DEFAULT_IDLE_TIMEOUT = 90
+MIN_IDLE_TIMEOUT = 15
+MAX_IDLE_TIMEOUT = 3600
+
+# 自动重连退避间隔（秒），依次递增、封顶最后一个值
+RECONNECT_DELAYS = (5, 10, 30, 60)
 
 # 等待状态上报的超时时间（秒）。弱信号下每次查询都拖满会显著拉长整体耗时，
 # 用较短超时让「连不上时快速失败」而不是每次卡 2s+1s+2s。
 STATE_TIMEOUT = 1.5
 
 # 断电重启后“恢复默认值”功能用到的配置项（在集成“选项”页设置）
-# 座温/水温/风温档位 0~4（5 档），风速档位 1~5
+# 座温/水温 0~5（6 档）、风温 0~4（5 档）、风速 1~5（5 档）
 CONF_DEFAULTS = "defaults"
 CONF_SEAT_TEMP = "seat_temp"
 CONF_WATER_TEMP = "water_temp"

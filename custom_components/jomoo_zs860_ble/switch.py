@@ -56,6 +56,7 @@ async def async_setup_entry(
 ) -> None:
     coordinator: JomooCoordinator = hass.data[DOMAIN][entry.entry_id]
     async_add_entities(JomooSwitch(coordinator, desc) for desc in SWITCHES)
+    async_add_entities([JomooAutoConnectSwitch(coordinator)])
 
 
 class JomooSwitch(JomooEntity, SwitchEntity):
@@ -85,3 +86,24 @@ class JomooSwitch(JomooEntity, SwitchEntity):
             await self.coordinator.async_send_para_switch(self.desc.para_field, False, self._opt_key)
         else:
             await self.coordinator.async_send(self.desc.off, self._opt_key, False)
+
+
+class JomooAutoConnectSwitch(JomooEntity, SwitchEntity):
+    """启动时自动连接开关（保持常连/定时连接模式下生效，默认开启）."""
+
+    def __init__(self, coordinator: JomooCoordinator) -> None:
+        super().__init__(
+            coordinator, "auto_connect", "sw12-启动自动连接", "mdi:bluetooth-connect"
+        )
+
+    @property
+    def is_on(self) -> bool | None:
+        return self.coordinator.client.auto_connect
+
+    async def async_turn_on(self, **kwargs) -> None:
+        self.coordinator.client.set_auto_connect(True)
+        self.async_write_ha_state()
+
+    async def async_turn_off(self, **kwargs) -> None:
+        self.coordinator.client.set_auto_connect(False)
+        self.async_write_ha_state()
