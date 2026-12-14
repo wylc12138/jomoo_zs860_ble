@@ -17,7 +17,9 @@
 - 发版时同步更新 `custom_components/jomoo_zs860_ble/manifest.json` 的 `version`，
   并打对应 tag `vX.Y.Z`。GitHub Release 由 workflow 在推送 tag 时自动生成。
 
-## 3. 每次本地修改后生成 HA 可用压缩包
+## 3. 每次推送到远程时重新打包并更新版本号
+- 每次 `git push` 到远程时，同步执行：更新 `custom_components/jomoo_zs860_ble/manifest.json`
+  的 `version`（按第 2 节 SemVer 递增），并重新运行 `scripts/build_zip.py` 打包一次。
 - 用 `scripts/build_zip.py` 生成压缩包（等价命令见脚本注释）。
   - 压缩包顶层结构为 `custom_components/jomoo_zs860_ble/`，解压到 HA 配置根目录 `/config` 即用。
   - 自动排除 `__pycache__`、`*.pyc`、`.DS_Store` 等无关文件。
