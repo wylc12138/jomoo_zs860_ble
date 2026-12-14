@@ -45,10 +45,10 @@ class FanDesc:
 FANS: tuple[FanDesc, ...] = (
     FanDesc(key="seat_temp", name="座温", icon="mdi:seat",
             attr="seat_temp", frame_field="seat_temp", text_map=SEAT_TEMP_TEXT,
-            min_level=0, max_level=4, off_level=0, on_level=2),
+            min_level=0, max_level=5, off_level=0, on_level=3),
     FanDesc(key="water_temp", name="水温", icon="mdi:water-thermometer",
             attr="water_temp", frame_field="water_temp", text_map=WATER_TEMP_TEXT,
-            min_level=0, max_level=4, off_level=0, on_level=2),
+            min_level=0, max_level=5, off_level=0, on_level=3),
     FanDesc(key="air_temp", name="风温", icon="mdi:air-conditioner",
             attr="air_temp", frame_field="air_temp", text_map=AIR_TEMP_TEXT,
             min_level=0, max_level=4, off_level=0, on_level=2),

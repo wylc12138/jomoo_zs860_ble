@@ -208,18 +208,18 @@ COMMANDS: dict[str, bytes] = {
     "auto_deodorization_off": build_toilet_function(18),
 }
 
-# 座温档位（seatTempLevel 0~5），与小程序 toilet_enum.js WaterTempValues 一致
-SEAT_TEMP_TEXT = {0: "常温", 1: "低", 2: "标准", 3: "偏高", 4: "高"}
-SEAT_TEMP_OPTIONS = [SEAT_TEMP_TEXT[i] for i in range(5)]
+# 座温档位（seatTempLevel 0~5，共 6 档），与小程序 seatTempLabels / WaterTempValues 一致
+SEAT_TEMP_TEXT = {0: "常温", 1: "最低", 2: "偏低", 3: "标准", 4: "偏高", 5: "最高"}
+SEAT_TEMP_OPTIONS = [SEAT_TEMP_TEXT[i] for i in range(6)]
 SEAT_TEMP_REVERSE = {v: k for k, v in SEAT_TEMP_TEXT.items()}
 
-# 水温档位（waterTempLevel 0~5）
-WATER_TEMP_TEXT = {0: "常温", 1: "低", 2: "标准", 3: "偏高", 4: "高"}
-WATER_TEMP_OPTIONS = [WATER_TEMP_TEXT[i] for i in range(5)]
+# 水温档位（waterTempLevel 0~5，共 6 档），与小程序 WaterTempValues 一致
+WATER_TEMP_TEXT = {0: "常温", 1: "最低", 2: "偏低", 3: "标准", 4: "偏高", 5: "最高"}
+WATER_TEMP_OPTIONS = [WATER_TEMP_TEXT[i] for i in range(6)]
 WATER_TEMP_REVERSE = {v: k for k, v in WATER_TEMP_TEXT.items()}
 
-# 风温档位（airTempLevel 0~4，共 5 档；ZS860 maxWindTempLevel=4，DataReplacement.js 对应文字）
-AIR_TEMP_TEXT = {0: "常温", 1: "低", 2: "标准", 3: "偏高", 4: "高"}
+# 风温档位（airTempLevel 0~4，共 5 档；ZS860 maxWindTempLevel=4）
+AIR_TEMP_TEXT = {0: "常温", 1: "偏低", 2: "标准", 3: "偏高", 4: "最高"}
 AIR_TEMP_OPTIONS = [AIR_TEMP_TEXT[i] for i in range(5)]
 AIR_TEMP_REVERSE = {v: k for k, v in AIR_TEMP_TEXT.items()}
 
