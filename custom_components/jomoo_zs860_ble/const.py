@@ -18,8 +18,8 @@ CONF_AUTO_CONNECT = "auto_connect_on_startup"
 CONF_SCHEDULES = "schedules"
 
 # 模式值（存到 entry.options 的原始值）
-CONN_MODE_TIMEOUT = "timeout"    # 空闲自动断开（默认）
-CONN_MODE_ALWAYS = "always"      # 保持常连，断开自动重连
+CONN_MODE_TIMEOUT = "timeout"    # 空闲自动断开
+CONN_MODE_ALWAYS = "always"      # 保持常连，断开自动重连（默认）
 CONN_MODE_SCHEDULE = "schedule"  # 定时连接（指定时间段内常连）
 CONN_MODES = (CONN_MODE_TIMEOUT, CONN_MODE_ALWAYS, CONN_MODE_SCHEDULE)
 

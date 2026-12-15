@@ -94,9 +94,9 @@ class JomooBleClient:
         self._stable_fault = False
 
         opts = dict(options or {})
-        self._conn_mode = opts.get(CONF_CONN_MODE, CONN_MODE_TIMEOUT)
+        self._conn_mode = opts.get(CONF_CONN_MODE, CONN_MODE_ALWAYS)
         if self._conn_mode not in CONN_MODES:
-            self._conn_mode = CONN_MODE_TIMEOUT
+            self._conn_mode = CONN_MODE_ALWAYS
         self._idle_timeout = max(
             MIN_IDLE_TIMEOUT,
             min(MAX_IDLE_TIMEOUT, int(opts.get(CONF_IDLE_TIMEOUT, DEFAULT_IDLE_TIMEOUT))),
