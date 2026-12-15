@@ -206,6 +206,12 @@ COMMANDS: dict[str, bytes] = {
     # 自动除臭（setAutoDeodorization -> startToiletCleanFunction(18, true)）
     "auto_deodorization_on": build_toilet_function(18),
     "auto_deodorization_off": build_toilet_function(18),
+    # 自清洁（startSelfClean：开=_set1FAction(40,128)，关=startToiletFunction(0)）
+    "self_clean_on": _build_1f(40, 128),
+    # 喷嘴清洁（startNozzleClean：开=startToiletCleanFunction(9)，关=startToiletFunction(0)）
+    "nozzle_clean_on": build_toilet_function(9),
+    # 更换喷嘴（startReplaceNozzle：开=startToiletCleanFunction(22)，关=startToiletFunction(0)）
+    "replace_nozzle_on": build_toilet_function(22),
 }
 
 # 座温档位（seatTempLevel 0~5，共 6 档），与小程序 seatTempLabels / WaterTempValues 一致
@@ -269,6 +275,9 @@ class ToiletState:
     auto_temp: bool = False
     auto_small_flush: bool = False
     close_cover_flush: bool = False
+    self_clean: bool = False
+    nozzle_clean: bool = False
+    replace_nozzle: bool = False
     pre_wetting: bool = False
     open_loop_bubble: bool = False
     bubble: bool = False
@@ -344,6 +353,9 @@ FRAME_FIELDS: dict[str, tuple[int, ...]] = {
     "uv_disinfect": (250,),
     "filter_insufficient": (250,),
     "fault": (233,),
+    "self_clean": (233,),
+    "nozzle_clean": (233,),
+    "replace_nozzle": (233,),
 }
 
 
@@ -423,6 +435,8 @@ def _parse_e9(state: ToiletState, a: bytes) -> None:
     # 工作状态字节（映射到简化的 work_state 枚举，见 WORK_STATE_TEXT）
     if len(a) > 9:
         c = a[9]
+        state.nozzle_clean = c == 3
+        state.replace_nozzle = c == 131
         if c == 3:
             state.work_state = 1  # 喷嘴清洁
         elif c in (16, 144):
@@ -434,6 +448,10 @@ def _parse_e9(state: ToiletState, a: bytes) -> None:
         elif c >> 5 & 0x02 and not (c >> 5 & 1):
             state.work_state = 5  # 助便洗（U 位）
         # 其余（1/2 停止待机等）保持 0 = 待机
+
+    # 自清洁开关（E9 e[11] bit0，帧足够长时才有）
+    if len(a) > 11:
+        state.self_clean = _bit(a[11], 0)
 
     # 故障字节
     b7 = a[7]

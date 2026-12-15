@@ -48,6 +48,12 @@ SWITCHES: tuple[SwitchDesc, ...] = (
                icon="mdi:water-percent", attr="pre_wetting"),
     SwitchDesc(key="auto_bubble", name="sw11-落座发泡", on="auto_bubble_on", off="auto_bubble_off",
                icon="mdi:chart-bubble", attr="auto_bubble"),
+    SwitchDesc(key="self_clean", name="sw13-自清洁", on="self_clean_on", off="stop",
+               icon="mdi:autorenew", attr="self_clean"),
+    SwitchDesc(key="nozzle_clean", name="sw14-喷嘴清洁", on="nozzle_clean_on", off="stop",
+               icon="mdi:spray", attr="nozzle_clean"),
+    SwitchDesc(key="replace_nozzle", name="sw15-更换喷嘴", on="replace_nozzle_on", off="stop",
+               icon="mdi:wrench", attr="replace_nozzle"),
 )
 
 
