@@ -31,6 +31,7 @@
           "air_temp": "Dryer temperature",
           "wind_speed": "Fan speed",
           "auto_flush": "Auto flush",
+          "close_cover_flush": "Close cover flush",
           "auto_cover": "Auto cover",
           "auto_small_flush": "Auto small flush",
           "foot": "Foot sensor",

@@ -259,6 +259,7 @@ class JomooCoordinator(DataUpdateCoordinator[ToiletState]):
         # 走 0x1F 短帧的开关（key -> 乐观状态字段）
         cmd_map = {
             "auto_small_flush": ("auto_small_flush_on", "auto_small_flush_off"),
+            "close_cover_flush": ("close_cover_flush_on", "close_cover_flush_off"),
             "foot": ("foot_on", "foot_off"),
             "atmosphere_light": ("atmosphere_light_on", "atmosphere_light_off"),
             "uv_disinfect": ("uv_disinfect_on", "uv_disinfect_off"),

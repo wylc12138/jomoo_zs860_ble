@@ -23,6 +23,7 @@ class SwitchDesc:
     icon: str
     attr: str | None  # ToiletState 字段名；None 表示该功能不上报状态
     para_field: str | None = None  # 非 None 表示走 19 字节参数帧，字段名见 coordinator
+    depends_on: str | None = None  # 依赖的开关状态字段；该开关未开启时本实体不可用
 
 
 SWITCHES: tuple[SwitchDesc, ...] = (
@@ -54,6 +55,8 @@ SWITCHES: tuple[SwitchDesc, ...] = (
                icon="mdi:spray", attr="nozzle_clean"),
     SwitchDesc(key="replace_nozzle", name="sw15-更换喷嘴", on="replace_nozzle_on", off="stop",
                icon="mdi:wrench", attr="replace_nozzle"),
+    SwitchDesc(key="close_cover_flush", name="sw16-关盖冲厕", on="close_cover_flush_on", off="close_cover_flush_off",
+               icon="mdi:toilet", attr="close_cover_flush", depends_on="auto_flush"),
 )
 
 
@@ -71,6 +74,13 @@ class JomooSwitch(JomooEntity, SwitchEntity):
         self.desc = desc
         # 乐观状态键：优先用状态字段名，便于上报到达后自动清除
         self._opt_key = desc.attr or desc.key
+
+    @property
+    def available(self) -> bool:
+        # 依赖其它开关的实体（如关盖冲厕依赖自动冲刷），依赖未开启时不可用
+        if self.desc.depends_on is not None:
+            return bool(self.coordinator._known(self.desc.depends_on))
+        return True
 
     @property
     def is_on(self) -> bool | None:

@@ -84,6 +84,7 @@ SWITCH_VALUE_KEEP = "keep"
 # 可配置默认值的开关（key, 显示名），与 switch.py 顺序一致
 DEFAULT_SWITCHES: tuple[tuple[str, str], ...] = (
     ("auto_flush", "自动冲刷"),
+    ("close_cover_flush", "关盖冲厕"),
     ("auto_cover", "自动翻盖"),
     ("auto_small_flush", "自动小冲"),
     ("foot", "脚感控制"),
