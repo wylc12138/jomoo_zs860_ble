@@ -506,6 +506,9 @@ class JomooBleClient:
     def set_auto_connect(self, enabled: bool) -> None:
         """设置是否在集成启动时自动连接."""
         self._auto_connect = bool(enabled)
+        if self._auto_connect:
+            self._manual_disconnect = False
+            self._maybe_keepalive()
 
     def set_schedules(self, raw: str) -> None:
         """设置定时连接时间段（逗号/分号/换行分隔，如 08:00-09:00,21:30-23:00）."""
@@ -531,7 +534,9 @@ class JomooBleClient:
 
     def _maybe_keepalive(self) -> None:
         if self._keep_alive() and not self._manual_disconnect and not self.connected:
-            self._schedule_reconnect()
+            # 启动、重载或手动切换到常连/有效定时窗口时立即发起首轮连接；
+            # 只有失败后的后续尝试才使用退避间隔。
+            self._schedule_reconnect(immediate=True)
 
     def _apply_connection_config(self) -> None:
         """按当前模式重建定时器/重连任务."""
@@ -552,22 +557,35 @@ class JomooBleClient:
             self._reconnect_task.cancel()
             self._reconnect_task = None
 
-    def _schedule_reconnect(self) -> None:
+    def _schedule_reconnect(self, immediate: bool = False) -> None:
         """启动自动重连循环（若尚未在跑）."""
         if self._reconnect_task is not None:
             return
-        self._reconnect_task = self.hass.async_create_task(self._reconnect_loop())
+        self._reconnect_task = self.hass.async_create_task(
+            self._reconnect_loop(immediate=immediate)
+        )
 
-    async def _reconnect_loop(self) -> None:
+    async def _reconnect_loop(self, immediate: bool = False) -> None:
         """带退避地持续重连，直到连上或不再需要保持连接."""
         attempt = 0
+        first_attempt = True
         task = asyncio.current_task()
         try:
             while not self.connected:
                 if not self._keep_alive() or self._manual_disconnect:
                     break
-                delay = RECONNECT_DELAYS[min(attempt, len(RECONNECT_DELAYS) - 1)]
-                await asyncio.sleep(delay)
+                if immediate and first_attempt:
+                    delay = 0
+                else:
+                    # 立即首连失败后，下一次仍从 5 秒开始退避；
+                    # 非立即重连沿用 5 / 10 / 30 / 60 秒顺序。
+                    delay_index = max(attempt - 1, 0) if immediate else attempt
+                    delay = RECONNECT_DELAYS[
+                        min(delay_index, len(RECONNECT_DELAYS) - 1)
+                    ]
+                first_attempt = False
+                if delay:
+                    await asyncio.sleep(delay)
                 if not self._keep_alive() or self._manual_disconnect or self.connected:
                     break
                 try:

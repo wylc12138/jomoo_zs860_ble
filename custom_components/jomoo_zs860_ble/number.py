@@ -39,4 +39,5 @@ class JomooIdleTimeoutNumber(JomooEntity, NumberEntity):
 
     async def async_set_native_value(self, value: float) -> None:
         self.coordinator.client.set_idle_timeout(int(value))
+        self.coordinator.save_connection_options()
         self.async_write_ha_state()

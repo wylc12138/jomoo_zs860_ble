@@ -7,16 +7,23 @@ from typing import Any
 
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant, callback
+from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator
 
 from .client import JomooBleClient
 from .const import (
     CONF_AIR_TEMP,
+    CONF_AUTO_CONNECT,
+    CONF_CONN_MODE,
     CONF_DEFAULTS,
+    CONF_IDLE_TIMEOUT,
+    CONF_SCHEDULES,
     CONF_SEAT_TEMP,
     CONF_SWITCHES,
     CONF_WATER_TEMP,
     CONF_WIND_SPEED,
+    CONN_MODE_ALWAYS,
+    DEFAULT_IDLE_TIMEOUT,
     SWITCH_VALUE_ON,
     SWITCH_VALUE_OFF,
     LEVEL_KEEP,
@@ -49,7 +56,7 @@ _PARA_FIELDS = (
 
 
 class JomooCoordinator(DataUpdateCoordinator[ToiletState]):
-    """无轮询：仅在命令下发/手动刷新时连接并更新状态."""
+    """无轮询：按策略连接，接收通知并在连接后主动刷新状态."""
 
     def __init__(self, hass: HomeAssistant, client: JomooBleClient, entry: ConfigEntry) -> None:
         super().__init__(
@@ -63,29 +70,80 @@ class JomooCoordinator(DataUpdateCoordinator[ToiletState]):
         # 乐观状态：下发成功但尚未收到上报时，临时用下发值显示，收到上报即被真实值覆盖
         self.optimistic: dict[str, Any] = {}
         self.connected = False
+        self._refresh_task: asyncio.Task | None = None
         client.on_state = self._handle_state
         client.on_connectivity = self._handle_connectivity
+
+    @callback
+    def save_connection_options(self) -> None:
+        """持久化页面上的连接配置，保留选项页中其他设置."""
+        self.hass.config_entries.async_update_entry(
+            self.entry,
+            options={
+                **self.entry.options,
+                CONF_CONN_MODE: self.client.conn_mode,
+                CONF_IDLE_TIMEOUT: self.client.idle_timeout,
+                CONF_AUTO_CONNECT: self.client.auto_connect,
+            },
+        )
+
+    @callback
+    def apply_connection_options(self) -> None:
+        """应用保存后的连接配置，无需重载或断开现有连接."""
+        options = self.entry.options
+        mode = options.get(CONF_CONN_MODE, CONN_MODE_ALWAYS)
+        idle_timeout = options.get(CONF_IDLE_TIMEOUT, DEFAULT_IDLE_TIMEOUT)
+        auto_connect = options.get(CONF_AUTO_CONNECT, True)
+        schedules = options.get(CONF_SCHEDULES, "")
+        if mode != self.client.conn_mode:
+            self.client.set_mode(mode)
+        if idle_timeout != self.client.idle_timeout:
+            self.client.set_idle_timeout(idle_timeout)
+        if auto_connect != self.client.auto_connect:
+            self.client.set_auto_connect(auto_connect)
+        if schedules != self.client.schedules:
+            self.client.set_schedules(schedules)
+        self.async_update_listeners()
 
     @callback
     def _handle_connectivity(self, connected: bool) -> None:
         """连接状态变化时刷新实体（不改变马桶状态数据）."""
         self.connected = connected
         self.async_update_listeners()
+        if not connected and self._refresh_task is not None:
+            if self._refresh_task is not asyncio.current_task():
+                self._refresh_task.cancel()
+            self._refresh_task = None
         if connected:
             # 连接成功后主动拉状态；带重试，直到拿到真实档位/开关，
             # 避免单次查询超时导致页面长时间停留在空状态。
-            self.hass.async_create_task(self._refresh_with_retry())
+            if self._refresh_task is None or self._refresh_task.done():
+                self._refresh_task = self.hass.async_create_task(self._refresh_with_retry())
 
     async def _refresh_with_retry(self, attempts: int = 3) -> None:
         """连接后带重试地拉状态，最多 attempts 次，每次间隔 1.5s."""
         for i in range(attempts):
-            state = await self.client.async_query_state()
+            if not self.client.connected:
+                return
+            try:
+                state = await self.client.async_query_state()
+            except HomeAssistantError as err:
+                LOGGER.debug("连接后查询状态失败: %s", err)
+                return
             if state is not None:
                 self._handle_state(state)
                 return
             if i < attempts - 1:
                 await asyncio.sleep(1.5)
         LOGGER.debug("连接后 %d 次查询仍未拿到状态", attempts)
+
+    async def async_shutdown(self) -> None:
+        """卸载集成时停止状态刷新任务并断开 BLE."""
+        if self._refresh_task is not None:
+            self._refresh_task.cancel()
+            await asyncio.gather(self._refresh_task, return_exceptions=True)
+            self._refresh_task = None
+        await self.client.async_disconnect()
 
     @callback
     def _handle_state(self, state: ToiletState) -> None:

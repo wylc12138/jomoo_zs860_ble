@@ -117,4 +117,5 @@ class JomooConnModeSelect(JomooEntity, SelectEntity):
         if mode is None:
             return
         self.coordinator.client.set_mode(mode)
+        self.coordinator.save_connection_options()
         self.async_write_ha_state()

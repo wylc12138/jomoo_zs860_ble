@@ -118,8 +118,10 @@ class JomooAutoConnectSwitch(JomooEntity, SwitchEntity):
 
     async def async_turn_on(self, **kwargs) -> None:
         self.coordinator.client.set_auto_connect(True)
+        self.coordinator.save_connection_options()
         self.async_write_ha_state()
 
     async def async_turn_off(self, **kwargs) -> None:
         self.coordinator.client.set_auto_connect(False)
+        self.coordinator.save_connection_options()
         self.async_write_ha_state()
