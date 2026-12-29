@@ -21,6 +21,7 @@ class ButtonDesc:
     icon: str
     command: str | None = None  # None = 仅刷新状态
     action: str | None = None  # "connect" / "disconnect" / "apply_defaults"
+    wash_mode: str | None = None  # 一次性启动的清洗/暖风模式
 
 
 BUTTONS: tuple[ButtonDesc, ...] = (
@@ -37,6 +38,12 @@ BUTTONS: tuple[ButtonDesc, ...] = (
     ButtonDesc(key="stop", name="bt11-停止", icon="mdi:stop", command="stop"),
     ButtonDesc(key="refresh", name="bt12-刷新状态", icon="mdi:refresh", command=None),
     ButtonDesc(key="apply_defaults", name="bt13-恢复默认值", icon="mdi:restore", action="apply_defaults"),
+    ButtonDesc(key="wash_mode_hip_wash", name="sw17-臀洗模式", icon="mdi:water", wash_mode="hip_wash"),
+    ButtonDesc(key="wash_mode_woman_wash", name="sw18-妇洗模式", icon="mdi:water", wash_mode="woman_wash"),
+    ButtonDesc(key="wash_mode_defecation_wash", name="sw19-助便畅洗", icon="mdi:water-sync", wash_mode="defecation_wash"),
+    ButtonDesc(key="wash_mode_auto_hip_wash", name="sw20-自动臀洗", icon="mdi:autorenew", wash_mode="auto_hip_wash"),
+    ButtonDesc(key="wash_mode_auto_woman_wash", name="sw21-自动妇洗", icon="mdi:autorenew", wash_mode="auto_woman_wash"),
+    ButtonDesc(key="wash_mode_dry", name="sw22-暖风", icon="mdi:air-filter", wash_mode="dry"),
 )
 
 
@@ -53,7 +60,9 @@ class JomooButton(JomooEntity, ButtonEntity):
         self.desc = desc
 
     async def async_press(self) -> None:
-        if self.desc.action == "connect":
+        if self.desc.wash_mode is not None:
+            await self.coordinator.async_set_wash_mode(self.desc.wash_mode, True)
+        elif self.desc.action == "connect":
             await self.coordinator.client.async_connect_now()
         elif self.desc.action == "disconnect":
             await self.coordinator.client.async_disconnect()

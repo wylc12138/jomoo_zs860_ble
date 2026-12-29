@@ -13,6 +13,7 @@ from homeassistant.exceptions import HomeAssistantError
 from custom_components.jomoo_zs860_ble import DOMAIN, JomooBleClient, JomooCoordinator
 from custom_components.jomoo_zs860_ble import client as ble
 from custom_components.jomoo_zs860_ble.climate import CLIMATES, JomooClimate
+from custom_components.jomoo_zs860_ble.coordinator import _SETTINGS_REFRESH_DELAY
 from custom_components.jomoo_zs860_ble.protocol import (
     COMMANDS,
     ToiletState,
@@ -171,6 +172,14 @@ class ControlTests(IsolatedAsyncioTestCase):
         self.assertEqual(len(self.writes), 3)
         self.assert_control(25, bytes.fromhex("4f b4 d3 50 00 40"))
         self.assertEqual(climate.native_target_temperature, 4)
+
+    async def test_temperature_setting_defers_refresh(self):
+        self.responses = [(E2, FA)]
+        self.coordinator._schedule_refresh.reset_mock()
+        await self.coordinator.async_send_temperature("seat_temp", 0)
+        self.coordinator._schedule_refresh.assert_called_once_with(
+            delay=_SETTINGS_REFRESH_DELAY
+        )
 
     async def test_out_of_range_nozzle_cannot_toggle_power_save(self):
         self.responses = [(E2, report(0xFA, 0x4A, 0x32, 0xD3, 0x2C, 0x40, 0, 0, 5))]

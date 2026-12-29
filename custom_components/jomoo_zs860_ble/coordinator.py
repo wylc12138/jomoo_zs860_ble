@@ -61,6 +61,11 @@ _SHORT_SWITCHES = {
 }
 
 
+# 参数档位/开关写入后，设备固件是异步应用的；立即回读会拿到旧值，
+# 导致界面在约 2 秒后又回退成修改前的档位。给刷新加一个缓冲时间。
+_SETTINGS_REFRESH_DELAY = 3.0
+
+
 class JomooCoordinator(DataUpdateCoordinator[ToiletState]):
     """无轮询：按策略连接，接收通知并在连接后主动刷新状态."""
 
@@ -148,18 +153,20 @@ class JomooCoordinator(DataUpdateCoordinator[ToiletState]):
             self._schedule_refresh(attempts=3)
 
     @callback
-    def _schedule_refresh(self, attempts: int = 1) -> None:
+    def _schedule_refresh(self, attempts: int = 1, delay: float = 0.0) -> None:
         """合并排队的刷新请求，卸载时由配置条目取消。"""
         if self._refresh_task is None or self._refresh_task.done():
             self._refresh_task = self.entry.async_create_background_task(
                 self.hass,
-                self._refresh_with_retry(attempts),
+                self._refresh_with_retry(attempts, delay),
                 f"JOMOO refresh {self.client.address}",
                 eager_start=False,
             )
 
-    async def _refresh_with_retry(self, attempts: int = 3) -> None:
+    async def _refresh_with_retry(self, attempts: int = 3, delay: float = 0.0) -> None:
         """连接后带重试地拉状态，最多 attempts 次，每次间隔 1.5s."""
+        if delay > 0:
+            await asyncio.sleep(delay)
         for i in range(attempts):
             if not self.client.connected:
                 return
@@ -213,12 +220,14 @@ class JomooCoordinator(DataUpdateCoordinator[ToiletState]):
         return default
 
     @callback
-    def _after_send(self, values: dict[str, Any]) -> None:
+    def _after_send(
+        self, values: dict[str, Any], *, refresh_delay: float = 0.0
+    ) -> None:
         """仅在写入成功后更新界面。"""
         if values:
             self.optimistic.update(values)
             self.async_update_listeners()
-        self._schedule_refresh()
+        self._schedule_refresh(delay=refresh_delay)
 
     async def async_send(
         self,
@@ -236,7 +245,7 @@ class JomooCoordinator(DataUpdateCoordinator[ToiletState]):
     async def _send_settings(self, changes: dict[str, int]) -> None:
         """仅覆盖本次操作指定的档位和开关。"""
         await self.client.async_send_function(FUNC_PARA_SETTING, **changes)
-        self._after_send(changes)
+        self._after_send(changes, refresh_delay=_SETTINGS_REFRESH_DELAY)
 
     async def async_send_temperature(self, frame_field: str, level: int) -> None:
         await self._send_settings({frame_field: level})

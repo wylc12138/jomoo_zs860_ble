@@ -34,24 +34,6 @@ class WashModeDesc:
     mode: str
 
 
-WASH_MODES: tuple[WashModeDesc, ...] = (
-    WashModeDesc(key="hip_wash", name="sw17-臀洗模式", icon="mdi:water", mode="hip_wash"),
-    WashModeDesc(key="woman_wash", name="sw18-妇洗模式", icon="mdi:water", mode="woman_wash"),
-    WashModeDesc(
-        key="defecation_wash", name="sw19-助便畅洗", icon="mdi:water-sync",
-        mode="defecation_wash",
-    ),
-    WashModeDesc(
-        key="auto_hip_wash", name="sw20-自动臀洗", icon="mdi:autorenew",
-        mode="auto_hip_wash",
-    ),
-    WashModeDesc(
-        key="auto_woman_wash", name="sw21-自动妇洗", icon="mdi:autorenew",
-        mode="auto_woman_wash",
-    ),
-    WashModeDesc(key="dry", name="sw22-暖风", icon="mdi:air-filter", mode="dry"),
-)
-
 WASH_MOVEMENT_MODES: tuple[WashModeDesc, ...] = (
     WashModeDesc(
         key="hip_wash_move", name="sw23-臀洗前后移动", icon="mdi:arrow-left-right",
@@ -121,28 +103,8 @@ async def async_setup_entry(
     async_add_entities(JomooSwitch(coordinator, desc) for desc in SWITCHES)
     async_add_entities(
         [JomooAutoConnectSwitch(coordinator)]
-        + [JomooWashModeSwitch(coordinator, desc) for desc in WASH_MODES]
         + [JomooWashMovementSwitch(coordinator, desc) for desc in WASH_MOVEMENT_MODES]
     )
-
-
-class JomooWashModeSwitch(JomooEntity, SwitchEntity):
-    """清洗模式开关：开启动作，关闭时停止与该开关匹配的模式."""
-
-    def __init__(self, coordinator: JomooCoordinator, desc: WashModeDesc) -> None:
-        super().__init__(coordinator, f"wash_mode_{desc.key}", desc.name, desc.icon)
-        self.desc = desc
-
-    @property
-    def is_on(self) -> bool | None:
-        mode = self.coordinator.active_work_mode
-        return None if mode is None else mode == self.desc.mode
-
-    async def async_turn_on(self, **kwargs) -> None:
-        await self.coordinator.async_set_wash_mode(self.desc.mode, True)
-
-    async def async_turn_off(self, **kwargs) -> None:
-        await self.coordinator.async_set_wash_mode(self.desc.mode, False)
 
 
 class JomooWashMovementSwitch(JomooEntity, SwitchEntity):
