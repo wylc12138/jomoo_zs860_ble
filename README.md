@@ -36,7 +36,9 @@
 
 ---
 
-## 从 0.3.x 升级到 1.0.0
+## 从 0.3.x 升级到 1.0.x
+
+**请先将 Home Assistant 升级到 2026.11.0 或更高版本。** 从 1.0.0 起，四个温控实体使用了该版本新增的接口。
 
 **原有的座温、水温、风温和风速 `select`、`fan` 实体会在加载时移除。** 升级前请备份相关自动化。
 升级后，在设备页找到四个新的 `climate` 实体，将仪表盘和自动化中的旧引用改为新实体。
@@ -242,14 +244,16 @@ Climate 当前值与目标值都用档位编号承载（设备没有实际摄氏
 
 ## 五、安装
 
+**最低要求为 Home Assistant 2026.11.0。** 手动安装前也请确认版本。
+
 ### 方式一：HACS 在线安装（推荐）
 
-1. 确保已安装 [HACS](https://hacs.xyz/)。
-2. 在 HACS 中点击右上角「自定义存储库」，粘贴本仓库地址
-   `https://github.com/wylc12138/jomoo_zs860_ble`，类别选择「集成（Integration）」，点击添加。
-   也可以直接点击本文顶部的 Home Assistant 徽章跳转添加。
-3. 在 HACS 中搜索 `JOMOO Smart Toilet (ZS860)`，点击「下载」安装。
-4. 重启 Home Assistant。
+1. 在 [HACS](https://hacs.xyz/) 中搜索 `JOMOO Smart Toilet (ZS860)`，或点击本文顶部的仓库徽章。
+2. 打开集成页面，点击「下载」。
+3. 重启 Home Assistant。
+
+如果暂时搜不到，可在 HACS 右上角的「自定义存储库」中添加
+`https://github.com/wylc12138/jomoo_zs860_ble`，类别选择「集成（Integration）」。
 
 ### 方式二：手动安装
 
@@ -325,6 +329,10 @@ ZS860 使用 `bleProtocol = 0` 的协议（对应小程序 `toilet/ToiletControl
 ---
 
 ## 九、本次修复记录
+
+### 1.0.1 最低版本要求
+
+- 在 `hacs.json` 中声明最低支持 Home Assistant 2026.11.0，避免旧版系统通过 HACS 安装或更新到不兼容的版本。
 
 ### 1.0.0 写入与重连修复
 
