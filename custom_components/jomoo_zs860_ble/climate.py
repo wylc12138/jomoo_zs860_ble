@@ -39,21 +39,21 @@ class ClimateDesc:
     values: dict[int, float]  # 档位 -> 摄氏度，0 表示常温（关闭加热）
 
     @property
-    def min_level(self) -> int:
-        return min(self.values)
+    def off_level(self) -> int:
+        return 0
 
     @property
-    def max_level(self) -> int:
-        return max(self.values)
+    def heating_levels(self) -> list[int]:
+        return sorted(level for level, value in self.values.items() if value > 0)
 
     @property
     def heating_values(self) -> list[float]:
-        return sorted(v for v in self.values.values() if v > 0)
+        return [self.values[level] for level in self.heating_levels]
 
     @property
     def min_temp(self) -> float:
-        # 0 表示常温（关闭加热），允许用户把目标温度直接设回 0。
-        return float(self.min_level)
+        # 0 档（常温/关闭）不再作为可选温度，最低可选温度为最低加热档。
+        return self.heating_values[0]
 
     @property
     def max_temp(self) -> float:
@@ -61,8 +61,12 @@ class ClimateDesc:
 
     @property
     def step(self) -> float:
-        # 水温包含 0.5 度档位，其余为整度；滑块步进与精度保持一致。
-        return 0.5 if any(v % 1 for v in self.heating_values) else 1.0
+        # 每个加热档之间是等差步长：座温 2、风温 5、水温 1.5。
+        # 这样前端 +/- 只会落在预设档位上，无法选到其他温度。
+        values = self.heating_values
+        if len(values) < 2:
+            return 1.0
+        return values[1] - values[0]
 
     @property
     def precision(self) -> float:
@@ -124,13 +128,13 @@ class JomooClimate(JomooEntity, ClimateEntity):
         return value if isinstance(value, int) else None
 
     def _level_for_temperature(self, temperature: float) -> int:
-        """把目标摄氏度映射到最近的档位（0=常温/关闭）。"""
+        """把目标摄氏度映射到最近的加热档位；0 只通过「关闭」触发。"""
         if temperature <= 0:
-            return self.desc.min_level
-        best = self.desc.min_level
+            return self.desc.off_level
+        best = self.desc.heating_levels[0]
         best_diff: float | None = None
-        for level, value in self.desc.values.items():
-            diff = abs(value - temperature)
+        for level in self.desc.heating_levels:
+            diff = abs(self.desc.values[level] - temperature)
             if best_diff is None or diff < best_diff:
                 best_diff = diff
                 best = level
@@ -150,7 +154,7 @@ class JomooClimate(JomooEntity, ClimateEntity):
     @property
     def hvac_mode(self) -> HVACMode:
         level = self._level()
-        if level is None or level <= self.desc.min_level:
+        if level is None or level <= self.desc.off_level:
             return HVACMode.OFF
         return HVACMode.HEAT
 
@@ -171,13 +175,13 @@ class JomooClimate(JomooEntity, ClimateEntity):
 
     async def async_set_hvac_mode(self, hvac_mode: HVACMode) -> None:
         if hvac_mode == HVACMode.OFF:
-            level = self.desc.min_level
+            level = self.desc.off_level
         elif hvac_mode == HVACMode.HEAT:
             current = self._level()
             level = (
                 current
-                if current is not None and current > self.desc.min_level
-                else min(self.desc.max_level, self.desc.min_level + 1)
+                if current is not None and current > self.desc.off_level
+                else self.desc.heating_levels[0]
             )
         else:
             return

@@ -186,6 +186,30 @@ class ControlTests(IsolatedAsyncioTestCase):
         self.assertEqual(climate.native_target_temperature, 0.0)
         self.assertEqual(climate.hvac_mode, climate.hvac_modes[0])
 
+    async def test_climate_discrete_temperature_range(self):
+        # 0 档不再作为可选温度，最低可选温度为最低加热档；
+        # 步长与档位温差一致，前端 +/- 只能落在预设档位上。
+        seat, water, air = CLIMATES
+        self.assertEqual((seat.min_temp, seat.max_temp, seat.step), (31.0, 39.0, 2.0))
+        self.assertEqual((water.min_temp, water.max_temp, water.step), (32.0, 38.0, 1.5))
+        self.assertEqual((air.min_temp, air.max_temp, air.step), (35.0, 50.0, 5.0))
+
+    async def test_climate_temperature_snaps_to_nearest_preset(self):
+        self.responses = [(E2, FA)]
+        climate = JomooClimate(self.coordinator, CLIMATES[0])
+        # 32 不是预设档位，应吸附到最近的 31（档位 1），而不是写入任意值。
+        await climate.async_set_temperature(temperature=32.0)
+        self.assert_control(25, bytes.fromhex("4f b1 d3 50 00 40"))
+        self.assertEqual(climate.native_target_temperature, 31.0)
+
+    async def test_climate_off_then_heat_resumes_lowest_preset(self):
+        self.responses = [(E2, FA)]
+        climate = JomooClimate(self.coordinator, CLIMATES[0])
+        await climate.async_set_hvac_mode(climate.hvac_modes[1])  # HEAT
+        self.assert_control(25, bytes.fromhex("4f b1 d3 50 00 40"))
+        self.assertEqual(climate.native_target_temperature, 31.0)
+        self.assertEqual(climate.hvac_mode, climate.hvac_modes[1])
+
     async def test_temperature_setting_defers_refresh(self):
         self.responses = [(E2, FA)]
         self.coordinator._schedule_refresh.reset_mock()
