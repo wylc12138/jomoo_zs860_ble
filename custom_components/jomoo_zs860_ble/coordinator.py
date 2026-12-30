@@ -64,6 +64,11 @@ _SHORT_SWITCHES = {
 # 参数档位/开关写入后，设备固件是异步应用的；立即回读会拿到旧值，
 # 导致界面在约 2 秒后又回退成修改前的档位。给刷新加一个缓冲时间。
 _SETTINGS_REFRESH_DELAY = 3.0
+# 在收到“等于下发值”的设备回报前，最多保留乐观值这么久；超过后按真实上报显示，
+# 避免设备始终不回报目标值时界面一直停留在乐观值。
+_SETTINGS_CONFIRM_TIMEOUT = 10.0
+# 参数写入后的延迟回读最多重试次数，配合 1.5s 间隔覆盖上面的确认超时窗口。
+_SETTINGS_REFRESH_ATTEMPTS = 6
 
 
 class JomooCoordinator(DataUpdateCoordinator[ToiletState]):
@@ -83,10 +88,15 @@ class JomooCoordinator(DataUpdateCoordinator[ToiletState]):
         self.entry = entry
         # 乐观状态：下发成功但尚未收到上报时，临时用下发值显示，收到上报即被真实值覆盖
         self.optimistic: dict[str, Any] = {}
+        # 参数写入后到设备真实回报之间，暂时忽略旧档位上报，避免界面约 2 秒后回退。
+        # 值以“下发值”为准：只有设备回报相同值（确认生效）才结束乐观显示。
+        self._pending_settings: dict[str, float] = {}
+        self._pending_values: dict[str, Any] = {}
         self.brush_foam_level = int(entry.options.get(CONF_BRUSH_FOAM_LEVEL, 6))
         self._last_auto_wash_mode: str | None = None
         self.connected = False
         self._refresh_task: asyncio.Task | None = None
+        self._refresh_requested: tuple[int, float] | None = None
         client.on_state = self._handle_state
         client.on_connectivity = self._handle_connectivity
 
@@ -149,44 +159,76 @@ class JomooCoordinator(DataUpdateCoordinator[ToiletState]):
             if self._refresh_task is not asyncio.current_task():
                 self._refresh_task.cancel()
             self._refresh_task = None
+            self._refresh_requested = None
         if connected:
             self._schedule_refresh(attempts=3)
 
     @callback
     def _schedule_refresh(self, attempts: int = 1, delay: float = 0.0) -> None:
-        """合并排队的刷新请求，卸载时由配置条目取消。"""
-        if self._refresh_task is None or self._refresh_task.done():
-            self._refresh_task = self.entry.async_create_background_task(
-                self.hass,
-                self._refresh_with_retry(attempts, delay),
-                f"JOMOO refresh {self.client.address}",
-                eager_start=False,
-            )
+        """合并排队的刷新请求，卸载时由配置条目取消。
+
+        已有任务在跑时记住最新请求，任务结束后补跑，避免参数写入后的延迟刷新
+        被连接时正在进行的刷新任务“吞掉”。
+        """
+        if self._refresh_task is not None and not self._refresh_task.done():
+            previous = self._refresh_requested
+            if previous is None:
+                self._refresh_requested = (attempts, delay)
+            else:
+                # 合并时保留更大的重试次数和更长的缓冲，避免延迟刷新被更早的请求覆盖。
+                self._refresh_requested = (
+                    max(previous[0], attempts),
+                    max(previous[1], delay),
+                )
+            return
+        self._refresh_requested = None
+        self._refresh_task = self.entry.async_create_background_task(
+            self.hass,
+            self._refresh_with_retry(attempts, delay),
+            f"JOMOO refresh {self.client.address}",
+            eager_start=False,
+        )
 
     async def _refresh_with_retry(self, attempts: int = 3, delay: float = 0.0) -> None:
-        """连接后带重试地拉状态，最多 attempts 次，每次间隔 1.5s."""
-        if delay > 0:
-            await asyncio.sleep(delay)
-        for i in range(attempts):
-            if not self.client.connected:
-                return
-            try:
-                state = await self.client.async_query_state()
-            except HomeAssistantError as err:
-                LOGGER.debug("连接后查询状态失败: %s", err)
-                return
-            if state is not None:
-                return  # 通知回调已经更新实体。
-            if i < attempts - 1:
-                await asyncio.sleep(1.5)
-        LOGGER.debug("连接后 %d 次查询仍未拿到状态", attempts)
+        """连接后带重试地拉状态，最多 attempts 次，每次间隔 1.5s.
+
+        参数写入后的回读会持续到设备回报目标值（由 _handle_state 清空待确认项），
+        而不是拿到第一帧旧状态就停止。
+        """
+        try:
+            if delay > 0:
+                await asyncio.sleep(delay)
+            for i in range(attempts):
+                if not self.client.connected:
+                    return
+                try:
+                    state = await self.client.async_query_state()
+                except HomeAssistantError as err:
+                    LOGGER.debug("连接后查询状态失败: %s", err)
+                    return
+                if state is not None:
+                    # 通知回调已经更新实体；若还有参数等待设备确认，则继续回读。
+                    if not self._pending_settings:
+                        return
+                if i < attempts - 1:
+                    await asyncio.sleep(1.5)
+            LOGGER.debug("连接后 %d 次查询仍未拿到目标状态", attempts)
+        finally:
+            if self._refresh_task is asyncio.current_task():
+                self._refresh_task = None
+            if self._refresh_requested is not None:
+                requested = self._refresh_requested
+                self._refresh_requested = None
+                self._schedule_refresh(*requested)
 
     async def async_shutdown(self) -> None:
         """卸载集成时停止状态刷新任务并断开 BLE."""
-        if self._refresh_task is not None:
-            self._refresh_task.cancel()
-            await asyncio.gather(self._refresh_task, return_exceptions=True)
-            self._refresh_task = None
+        task = self._refresh_task
+        self._refresh_task = None
+        self._refresh_requested = None
+        if task is not None:
+            task.cancel()
+            await asyncio.gather(task, return_exceptions=True)
         await self.client.async_disconnect()
         await super().async_shutdown()
 
@@ -203,9 +245,37 @@ class JomooCoordinator(DataUpdateCoordinator[ToiletState]):
             else:
                 self._last_auto_wash_mode = None
         cmd = state.frame_cmd
+        now = self.hass.loop.time()
+        # 确认超时后不再保留乐观值：之后到达的上报就是设备真实状态。
+        for field in [
+            field
+            for field, deadline in self._pending_settings.items()
+            if deadline <= now
+        ]:
+            self._pending_settings.pop(field, None)
+            self._pending_values.pop(field, None)
         for field, frame_cmds in FRAME_FIELDS.items():
-            if cmd in frame_cmds and field in self.optimistic:
-                self.optimistic.pop(field)
+            if cmd not in frame_cmds or field not in self.optimistic:
+                continue
+            if field in self._pending_settings:
+                # 设备异步生效前可能先回报旧档位；只有回报值等于下发值才确认生效，
+                # 否则继续保留乐观值，避免界面在约 2 秒后又回退。
+                expected = self._pending_values.get(field)
+                incoming = getattr(state, field, None)
+                if expected is None or incoming != expected:
+                    continue
+                # 即使已看到目标值，也至少等待异步生效窗口结束再放行；
+                # 防止“新值帧”刚确认后，紧跟着的旧值帧又把合并状态覆盖回旧档位。
+                confirm_after = (
+                    self._pending_settings[field]
+                    - _SETTINGS_CONFIRM_TIMEOUT
+                    + _SETTINGS_REFRESH_DELAY
+                )
+                if now < confirm_after:
+                    continue
+                self._pending_settings.pop(field, None)
+                self._pending_values.pop(field, None)
+            self.optimistic.pop(field)
         self.async_set_updated_data(state)
 
     def _known(self, field: str, default: Any = None) -> Any:
@@ -221,13 +291,23 @@ class JomooCoordinator(DataUpdateCoordinator[ToiletState]):
 
     @callback
     def _after_send(
-        self, values: dict[str, Any], *, refresh_delay: float = 0.0
+        self,
+        values: dict[str, Any],
+        *,
+        refresh_delay: float = 0.0,
+        refresh_attempts: int = 1,
     ) -> None:
         """仅在写入成功后更新界面。"""
         if values:
             self.optimistic.update(values)
+            if refresh_delay > 0:
+                deadline = self.hass.loop.time() + _SETTINGS_CONFIRM_TIMEOUT
+                self._pending_settings.update(
+                    {field: deadline for field in values}
+                )
+                self._pending_values.update(values)
             self.async_update_listeners()
-        self._schedule_refresh(delay=refresh_delay)
+        self._schedule_refresh(delay=refresh_delay, attempts=refresh_attempts)
 
     async def async_send(
         self,
@@ -245,7 +325,11 @@ class JomooCoordinator(DataUpdateCoordinator[ToiletState]):
     async def _send_settings(self, changes: dict[str, int]) -> None:
         """仅覆盖本次操作指定的档位和开关。"""
         await self.client.async_send_function(FUNC_PARA_SETTING, **changes)
-        self._after_send(changes, refresh_delay=_SETTINGS_REFRESH_DELAY)
+        self._after_send(
+            changes,
+            refresh_delay=_SETTINGS_REFRESH_DELAY,
+            refresh_attempts=_SETTINGS_REFRESH_ATTEMPTS,
+        )
 
     async def async_send_temperature(self, frame_field: str, level: int) -> None:
         await self._send_settings({frame_field: level})

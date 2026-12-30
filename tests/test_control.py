@@ -13,7 +13,11 @@ from homeassistant.exceptions import HomeAssistantError
 from custom_components.jomoo_zs860_ble import DOMAIN, JomooBleClient, JomooCoordinator
 from custom_components.jomoo_zs860_ble import client as ble
 from custom_components.jomoo_zs860_ble.climate import CLIMATES, JomooClimate
-from custom_components.jomoo_zs860_ble.coordinator import _SETTINGS_REFRESH_DELAY
+from custom_components.jomoo_zs860_ble.coordinator import (
+    _SETTINGS_CONFIRM_TIMEOUT,
+    _SETTINGS_REFRESH_ATTEMPTS,
+    _SETTINGS_REFRESH_DELAY,
+)
 from custom_components.jomoo_zs860_ble.protocol import (
     COMMANDS,
     ToiletState,
@@ -168,18 +172,66 @@ class ControlTests(IsolatedAsyncioTestCase):
         self.responses = [(E9,), (FA, E2)]
         climate = JomooClimate(self.coordinator, CLIMATES[0])
         self.assertIsNone(climate.native_current_temperature)
-        await climate.async_set_temperature(temperature=4)
+        # 37 度映射到座温 4 档（偏高），而不是把摄氏度值直接当档位。
+        await climate.async_set_temperature(temperature=37.0)
         self.assertEqual(len(self.writes), 3)
         self.assert_control(25, bytes.fromhex("4f b4 d3 50 00 40"))
-        self.assertEqual(climate.native_target_temperature, 4)
+        self.assertEqual(climate.native_target_temperature, 37.0)
+
+    async def test_climate_temperature_zero_turns_off(self):
+        self.responses = [(E2, FA)]
+        climate = JomooClimate(self.coordinator, CLIMATES[0])
+        await climate.async_set_temperature(temperature=0)
+        self.assert_control(25, bytes.fromhex("4f b0 d3 50 00 40"))
+        self.assertEqual(climate.native_target_temperature, 0.0)
+        self.assertEqual(climate.hvac_mode, climate.hvac_modes[0])
 
     async def test_temperature_setting_defers_refresh(self):
         self.responses = [(E2, FA)]
         self.coordinator._schedule_refresh.reset_mock()
         await self.coordinator.async_send_temperature("seat_temp", 0)
         self.coordinator._schedule_refresh.assert_called_once_with(
-            delay=_SETTINGS_REFRESH_DELAY
+            delay=_SETTINGS_REFRESH_DELAY, attempts=_SETTINGS_REFRESH_ATTEMPTS
         )
+
+    async def test_seat_temp_off_ignores_stale_reports_within_settle_window(self):
+        self.responses = [(E2, FA)]
+        await self.coordinator.async_send_temperature("seat_temp", 0)
+        self.assert_control(25, bytes.fromhex("4f b0 d3 50 00 40"))
+        self.assertEqual(self.coordinator.optimistic["seat_temp"], 0)
+        self.assertIn("seat_temp", self.coordinator._pending_settings)
+
+        # 设备异步生效前可能先回报旧档位（seat_temp=2），缓冲期内不得回退乐观值。
+        stale_e2 = report(0xE2, 0x4F, 0x32, 0xD3, 0x24, 9)
+        stale_fa = report(0xFA, 0x4A, 0xB2, 0xD3, 0x24, 0x40, 0, 0, 0x35)
+        self.notify(stale_e2)
+        self.assertEqual(self.coordinator.optimistic["seat_temp"], 0)
+        self.notify(stale_fa)
+        self.assertEqual(self.coordinator.optimistic["seat_temp"], 0)
+
+        # 缓冲期结束后的上报才是设备真实状态，应覆盖乐观值。
+        self.coordinator._pending_settings["seat_temp"] = self.hass.loop.time() - 0.01
+        self.notify(stale_fa)
+        self.assertNotIn("seat_temp", self.coordinator.optimistic)
+
+    async def test_setting_confirmation_waits_for_settle_window(self):
+        self.responses = [(E2, FA)]
+        await self.coordinator.async_send_temperature("seat_temp", 0)
+        self.assertIn("seat_temp", self.coordinator.optimistic)
+
+        # 设备提前回报了目标值 0，但异步生效窗口尚未结束，仍继续保留乐观值，
+        # 防止随后到达的旧值帧把合并状态覆盖回旧档位。
+        matching_e2 = report(0xE2, 0x4F, 0x30, 0xD3, 0x24, 9)
+        self.notify(matching_e2)
+        self.assertEqual(self.coordinator.optimistic["seat_temp"], 0)
+
+        # 生效窗口结束后，相同回报才真正确认写入结果。
+        now = self.hass.loop.time()
+        self.coordinator._pending_settings["seat_temp"] = (
+            now + _SETTINGS_CONFIRM_TIMEOUT - _SETTINGS_REFRESH_DELAY - 0.01
+        )
+        self.notify(matching_e2)
+        self.assertNotIn("seat_temp", self.coordinator.optimistic)
 
     async def test_out_of_range_nozzle_cannot_toggle_power_save(self):
         self.responses = [(E2, report(0xFA, 0x4A, 0x32, 0xD3, 0x2C, 0x40, 0, 0, 5))]

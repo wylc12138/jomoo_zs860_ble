@@ -1,4 +1,4 @@
-"""选择器实体：连接策略与刷圈发泡档位."""
+"""选择器实体：连接策略、风速档位与刷圈发泡档位."""
 
 from __future__ import annotations
 
@@ -15,7 +15,12 @@ from .const import (
 )
 from .coordinator import JomooCoordinator
 from .entity import JomooEntity
-from .protocol import BRUSH_FOAM_REVERSE, BRUSH_FOAM_TEXT
+from .protocol import (
+    BRUSH_FOAM_REVERSE,
+    BRUSH_FOAM_TEXT,
+    WIND_SPEED_REVERSE,
+    WIND_SPEED_TEXT,
+)
 
 
 async def async_setup_entry(
@@ -23,8 +28,32 @@ async def async_setup_entry(
 ) -> None:
     coordinator: JomooCoordinator = hass.data[DOMAIN][entry.entry_id]
     async_add_entities(
-        [JomooConnModeSelect(coordinator), JomooBrushFoamSelect(coordinator)]
+        [
+            JomooConnModeSelect(coordinator),
+            JomooWindSpeedSelect(coordinator),
+            JomooBrushFoamSelect(coordinator),
+        ]
     )
+
+
+class JomooWindSpeedSelect(JomooEntity, SelectEntity):
+    """风速档位（1~5 档），使用档位文字显示而不是温度."""
+
+    def __init__(self, coordinator: JomooCoordinator) -> None:
+        super().__init__(coordinator, "wind_speed", "sel07-风速档位", "mdi:fan")
+        self._attr_options = list(WIND_SPEED_REVERSE)
+
+    @property
+    def current_option(self) -> str | None:
+        level = self.coordinator._known("wind_speed")
+        if level is None:
+            return None
+        return WIND_SPEED_TEXT.get(int(level))
+
+    async def async_select_option(self, option: str) -> None:
+        level = WIND_SPEED_REVERSE.get(option)
+        if level is not None:
+            await self.coordinator.async_send_temperature("wind_speed", level)
 
 
 class JomooBrushFoamSelect(JomooEntity, SelectEntity):

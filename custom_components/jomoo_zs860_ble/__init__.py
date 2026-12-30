@@ -30,16 +30,24 @@ PLATFORMS: list[Platform] = [
 
 
 def _remove_old_level_entities(hass: HomeAssistant, entry: ConfigEntry) -> None:
-    """清理已由 Climate 实体替代的温度 select/fan 注册记录."""
+    """清理旧版本遗留、现已不再创建的实体注册记录.
+
+    座温/水温/风温由 Climate 实体替代；风速改回 select 档位实体，
+    因此不再需要旧的 fan / climate 风速实体，但保留 select 风速实体。
+    """
     registry = er.async_get(hass)
     address = entry.data[CONF_ADDRESS]
+
+    def _remove(platform: str, key: str) -> None:
+        entity_id = registry.async_get_entity_id(platform, DOMAIN, f"{address}_{key}")
+        if entity_id is not None:
+            registry.async_remove(entity_id)
+
     for platform in ("select", "fan"):
-        for key in ("seat_temp", "water_temp", "air_temp", "wind_speed"):
-            entity_id = registry.async_get_entity_id(
-                platform, DOMAIN, f"{address}_{key}"
-            )
-            if entity_id is not None:
-                registry.async_remove(entity_id)
+        for key in ("seat_temp", "water_temp", "air_temp"):
+            _remove(platform, key)
+    for platform in ("fan", "climate"):
+        _remove(platform, "wind_speed")
 
 
 async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:

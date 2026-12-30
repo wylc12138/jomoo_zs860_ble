@@ -11,7 +11,7 @@ from homeassistant.components.climate import (
     HVACMode,
 )
 from homeassistant.config_entries import ConfigEntry
-from homeassistant.const import PRECISION_WHOLE, UnitOfTemperature
+from homeassistant.const import PRECISION_HALVES, PRECISION_WHOLE, UnitOfTemperature
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
@@ -20,9 +20,11 @@ from .coordinator import JomooCoordinator
 from .entity import JomooEntity
 from .protocol import (
     AIR_TEMP_TEXT,
+    AIR_TEMP_VALUES,
     SEAT_TEMP_TEXT,
+    SEAT_TEMP_VALUES,
     WATER_TEMP_TEXT,
-    WIND_SPEED_TEXT,
+    WATER_TEMP_VALUES,
 )
 
 
@@ -34,30 +36,54 @@ class ClimateDesc:
     attr: str
     frame_field: str
     text_map: dict[int, str]
-    min_level: int
-    max_level: int
+    values: dict[int, float]  # 档位 -> 摄氏度，0 表示常温（关闭加热）
+
+    @property
+    def min_level(self) -> int:
+        return min(self.values)
+
+    @property
+    def max_level(self) -> int:
+        return max(self.values)
+
+    @property
+    def heating_values(self) -> list[float]:
+        return sorted(v for v in self.values.values() if v > 0)
+
+    @property
+    def min_temp(self) -> float:
+        # 0 表示常温（关闭加热），允许用户把目标温度直接设回 0。
+        return float(self.min_level)
+
+    @property
+    def max_temp(self) -> float:
+        return self.heating_values[-1]
+
+    @property
+    def step(self) -> float:
+        # 水温包含 0.5 度档位，其余为整度；滑块步进与精度保持一致。
+        return 0.5 if any(v % 1 for v in self.heating_values) else 1.0
+
+    @property
+    def precision(self) -> float:
+        return PRECISION_HALVES if any(v % 1 for v in self.heating_values) else PRECISION_WHOLE
 
 
 CLIMATES: tuple[ClimateDesc, ...] = (
     ClimateDesc(
         key="seat_temp", name="座温", icon="mdi:seat",
         attr="seat_temp", frame_field="seat_temp", text_map=SEAT_TEMP_TEXT,
-        min_level=0, max_level=5,
+        values=SEAT_TEMP_VALUES,
     ),
     ClimateDesc(
         key="water_temp", name="水温", icon="mdi:water-thermometer",
         attr="water_temp", frame_field="water_temp", text_map=WATER_TEMP_TEXT,
-        min_level=0, max_level=5,
+        values=WATER_TEMP_VALUES,
     ),
     ClimateDesc(
         key="air_temp", name="风温", icon="mdi:air-conditioner",
         attr="air_temp", frame_field="air_temp", text_map=AIR_TEMP_TEXT,
-        min_level=0, max_level=4,
-    ),
-    ClimateDesc(
-        key="wind_speed", name="风速", icon="mdi:fan",
-        attr="wind_speed", frame_field="wind_speed", text_map=WIND_SPEED_TEXT,
-        min_level=1, max_level=5,
+        values=AIR_TEMP_VALUES,
     ),
 )
 
@@ -70,7 +96,7 @@ async def async_setup_entry(
 
 
 class JomooClimate(JomooEntity, ClimateEntity):
-    """用档位值填充 Climate 当前/目标值，设备没有实际摄氏度读数."""
+    """用档位值填充 Climate 当前/目标值，并按实际摄氏度显示."""
 
     _attr_hvac_modes: ClassVar[list[HVACMode]] = [HVACMode.OFF, HVACMode.HEAT]
     _attr_supported_features = (
@@ -79,14 +105,14 @@ class JomooClimate(JomooEntity, ClimateEntity):
         | ClimateEntityFeature.TURN_OFF
     )
     _attr_native_temperature_unit = UnitOfTemperature.CELSIUS
-    _attr_target_temperature_step = 1.0
-    _attr_precision = PRECISION_WHOLE
 
     def __init__(self, coordinator: JomooCoordinator, desc: ClimateDesc) -> None:
         super().__init__(coordinator, desc.key, desc.name, desc.icon)
         self.desc = desc
-        self._attr_min_temp = float(desc.min_level)
-        self._attr_max_temp = float(desc.max_level)
+        self._attr_min_temp = desc.min_temp
+        self._attr_max_temp = desc.max_temp
+        self._attr_target_temperature_step = desc.step
+        self._attr_precision = desc.precision
 
     def _level(self) -> int | None:
         if self.desc.frame_field in self.coordinator.optimistic:
@@ -97,16 +123,29 @@ class JomooClimate(JomooEntity, ClimateEntity):
         value = getattr(state, self.desc.attr, None)
         return value if isinstance(value, int) else None
 
+    def _level_for_temperature(self, temperature: float) -> int:
+        """把目标摄氏度映射到最近的档位（0=常温/关闭）。"""
+        if temperature <= 0:
+            return self.desc.min_level
+        best = self.desc.min_level
+        best_diff: float | None = None
+        for level, value in self.desc.values.items():
+            diff = abs(value - temperature)
+            if best_diff is None or diff < best_diff:
+                best_diff = diff
+                best = level
+        return best
+
     @property
     def native_current_temperature(self) -> float | None:
-        # HomeKit 温控器需要当前温度；这里回报设备档位以保持滑块一致。
+        # HomeKit 温控器需要当前温度；设备不回报真实读数，用档位对应温度表示。
         level = self._level()
-        return float(level) if level is not None else None
+        return self.desc.values.get(level) if level is not None else None
 
     @property
     def native_target_temperature(self) -> float | None:
         level = self._level()
-        return float(level) if level is not None else None
+        return self.desc.values.get(level) if level is not None else None
 
     @property
     def hvac_mode(self) -> HVACMode:
@@ -127,8 +166,7 @@ class JomooClimate(JomooEntity, ClimateEntity):
         value = kwargs.get("temperature")
         if value is None:
             return
-        level = round(float(value))
-        level = max(self.desc.min_level, min(self.desc.max_level, level))
+        level = self._level_for_temperature(float(value))
         await self.coordinator.async_send_temperature(self.desc.frame_field, level)
 
     async def async_set_hvac_mode(self, hvac_mode: HVACMode) -> None:

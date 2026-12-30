@@ -174,16 +174,22 @@ COMMANDS: dict[str, bytes] = {
 SEAT_TEMP_TEXT = {0: "常温", 1: "最低", 2: "偏低", 3: "标准", 4: "偏高", 5: "最高"}
 SEAT_TEMP_OPTIONS = [SEAT_TEMP_TEXT[i] for i in range(6)]
 SEAT_TEMP_REVERSE = {v: k for k, v in SEAT_TEMP_TEXT.items()}
+# 座温档位对应的实际温度（摄氏度），0=常温（关闭加热）
+SEAT_TEMP_VALUES = {0: 0.0, 1: 31.0, 2: 33.0, 3: 35.0, 4: 37.0, 5: 39.0}
 
 # 水温档位（waterTempLevel 0~5，共 6 档），与小程序 WaterTempValues 一致
 WATER_TEMP_TEXT = {0: "常温", 1: "最低", 2: "偏低", 3: "标准", 4: "偏高", 5: "最高"}
 WATER_TEMP_OPTIONS = [WATER_TEMP_TEXT[i] for i in range(6)]
 WATER_TEMP_REVERSE = {v: k for k, v in WATER_TEMP_TEXT.items()}
+# 水温档位对应的实际温度（摄氏度），0=常温（关闭加热）
+WATER_TEMP_VALUES = {0: 0.0, 1: 32.0, 2: 33.5, 3: 35.0, 4: 36.5, 5: 38.0}
 
 # 风温档位（airTempLevel 0~4，共 5 档；ZS860 maxWindTempLevel=4）
 AIR_TEMP_TEXT = {0: "常温", 1: "偏低", 2: "标准", 3: "偏高", 4: "最高"}
 AIR_TEMP_OPTIONS = [AIR_TEMP_TEXT[i] for i in range(5)]
 AIR_TEMP_REVERSE = {v: k for k, v in AIR_TEMP_TEXT.items()}
+# 风温档位对应的实际温度（摄氏度），0=常温（关闭暖风）
+AIR_TEMP_VALUES = {0: 0.0, 1: 35.0, 2: 40.0, 3: 45.0, 4: 50.0}
 
 # 风速档位（windSpeedLevel 1~5，共 5 档；数值从 1 开始，对应 DataReplacement.js WindSpeedValues[P-1]）
 WIND_SPEED_TEXT = {1: "1档", 2: "2档", 3: "3档", 4: "4档", 5: "5档"}
